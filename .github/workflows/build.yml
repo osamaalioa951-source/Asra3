@@ -1,0 +1,27 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o "$(ls *.zip | head -1)" -d src
+          f=$(find src -name settings.gradle.kts | head -1)
+          if [ -z "$f" ]; then echo "الملف المضغوط ناقص: settings.gradle.kts غير موجود"; exit 1; fi
+          cp -r "$(dirname "$f")"/. .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: |
+          mkdir -p app/src/main/assets/tessdata
+          for l in ara eng; do curl -fL -o app/src/main/assets/tessdata/$l.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/$l.traineddata; done
+      - run: gradle testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ASRA3-apk
+          path: app-debug.apk
